@@ -118,17 +118,18 @@ def test_inpainting_is_caught_through_the_pdf_path():
 
 
 def test_incremental_edit_leaves_a_revision_trail():
+    """A soft trail: reported as a signal, not as a contradiction."""
     inv = generate(1, seed=5)[0]
     edited = apply_incremental_edit(build_pdf(inv), inv)
-    failed = {r.check for r in verify(inv, pdf_bytes=edited).failures}
-    assert {"pdf_single_revision", "pdf_producer_stable"} <= failed
+    verdict = verify(inv, pdf_bytes=edited)
+    assert {"pdf_single_revision", "pdf_producer_stable"} <= {r.check for r in verdict.signals}
 
 
 def test_rebuilt_pdf_has_no_revision_trail():
     """Rebuilding defeats structure forensics — stated, not hidden."""
     inv = generate(1, seed=5)[0]
     verdict = verify(inv, pdf_bytes=rebuild_pdf(inv))
-    assert not any(r.check.startswith("pdf_") for r in verdict.failures)
+    assert not any(r.check.startswith("pdf_") for r in verdict.signals)
 
 
 def test_scanned_page_has_no_text_layer():

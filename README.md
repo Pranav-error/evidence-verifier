@@ -168,16 +168,57 @@ Every line is a fact a reviewer can re-check in ten seconds.
 
 ---
 
+## Validated against real documents
+
+Every number above comes from a corpus this project generated, so the scanner was pointed at
+**107 real PDFs — 183 MB, 20 distinct producers, no forgeries.** Every flag is a false positive
+by construction. It found four defects synthetic data structurally could not expose:
+
+| defect | effect |
+|---|---|
+| Quadratic regex (`(.*?)` under `DOTALL`) | 10.7 MB file took **61 s**; bounded, 1.98 s |
+| `bytes(raw.split())` `TypeError` | **10.3%** of real PDFs unscannable — degraded *safely*, so no test caught it |
+| **PDF-structure checks fired on 12.5% of legitimate documents** | forced the hard/soft split below |
+| Text-layer extraction | usable on only **37.4%** of real PDFs |
+
+**The design change.** 10.4% of genuine PDFs carry more than one revision, 6.2% are modified
+after creation, 3.1% change Producer. Re-saving a PDF is ordinary. `pdfstruct.py`'s docstring
+had said *"revision count is evidence, not proof"* since it was written — while the code
+returned `FAIL`. Real data proved the docstring right and the implementation wrong.
+
+Findings now carry a severity. **HARD** — two encodings of one fact disagree, no innocent
+explanation, and only these produce `FLAGGED`. **SOFT** — a circumstance more common among
+forgeries that also happens innocently; it feeds the score and never condemns alone. All three
+structure checks are soft; the text-layer check stays hard.
+
+```
+real legitimate PDFs scanned      107 / 107
+hard failures (false positives)     0 / 107 = 0.0%
+soft signals (informative only)    14 / 107 = 13.1%
+```
+
+Cost: `coherent edit (incremental)` went from 100% to 90.5% hard-flagged, the remainder becoming
+`INSUFFICIENT` rather than `CLEARED`. **No tampered document is cleared in any mode** — the
+load-bearing property is unchanged.
+
+```bash
+find ~/Documents ~/Downloads -maxdepth 5 -iname '*.pdf' > /tmp/pdflist.txt
+python3 eval/real_pdf_validation.py --from-list /tmp/pdflist.txt   # aggregates only
+```
+
 ## Known limits, stated rather than found
 
 - **Print-and-rescan** destroys the text layer and the QR's machine readability.
 - **B2C receipts** below the e-invoicing threshold carry no signed QR at all.
 - **A coherent rebuild with the QR removed** cannot be distinguished from a genuine B2C invoice
   — there is no evidence in either. It is never cleared, but it is not detected.
-- **`verifier/textlayer.py`** reads uncompressed and FlateDecode streams with the common text
-  operators. Production invoices from Tally, Zoho and SAP bring CID fonts and custom encodings;
-  `pdfplumber` is a drop-in swap behind `extract_text()`. The pipeline is proven —
-  **extraction robustness against real-world PDF diversity is not.**
+- **`verifier/textlayer.py`** yields a usable text layer on **37.4% of real PDFs** — measured,
+  not estimated. CID fonts, custom encodings and object streams defeat a regex scanner;
+  `pdfplumber` is a drop-in swap behind `extract_text()` and belongs there before production use.
+- **No real GST invoice has been through this.** The 107 real PDFs validated the structure and
+  extraction layers — where the bugs were — but they are papers and reports, not invoices. The
+  signed-QR path, the GSTIN check digit and the arithmetic layer remain validated on synthetic
+  documents only. **No real forgery has been tested.**
 - **Shadow attacks** — well-formed, standard-compliant incremental updates — leave a revision
   chain, but so do legitimate workflows. Revision count is evidence, not proof, and is weighted
   as one feature among many.
@@ -206,4 +247,5 @@ held by the Invoice Registration Portal, which is the entire reason the layer wo
 | [`docs/04-metrics-and-calibration.md`](docs/04-metrics-and-calibration.md) | The calibration finding; conformal risk control |
 | [`docs/05-corpus.md`](docs/05-corpus.md) | Dataset licences; corpus design; the ethics boundary |
 | [`docs/09`](docs/09-phase1-results.md)–[`12`](docs/12-phase4-results.md) | Measured results, phase by phase, including every bug found |
+| [`docs/13-real-data-validation.md`](docs/13-real-data-validation.md) | **107 real PDFs** — four defects found, one design decision invalidated |
 | [`research/sources.md`](research/sources.md) | Full bibliography with what each source established |

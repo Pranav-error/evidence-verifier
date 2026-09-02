@@ -42,12 +42,20 @@ HEADER_RE = re.compile(rb"%PDF-(\d\.\d)")
 
 # Document information dictionary keys worth diffing across revisions.
 INFO_KEYS = ("Producer", "Creator", "CreationDate", "ModDate", "Title", "Author")
+
+# The value is length-bounded on purpose. An unbounded `(.*?)` with DOTALL is
+# quadratic on real files: where a key appears but its closing parenthesis is far
+# away or absent, the engine rescans towards end-of-file from every start position,
+# once per key. Measured on real multi-megabyte PDFs, that alone took the scan from
+# milliseconds to minutes -- a defect the 1.5 KB synthetic corpus could never expose.
+# No legitimate Producer or date string approaches this bound.
+_MAX_INFO_VALUE = 512
 _INFO_RES = {
-    k: re.compile(rb"/" + k.encode() + rb"\s*\((.*?)(?<!\\)\)", re.DOTALL)
+    k: re.compile(rb"/" + k.encode() + rb"\s*\(((?:[^()\\]|\\.){0,%d}?)\)" % _MAX_INFO_VALUE)
     for k in INFO_KEYS
 }
 _INFO_HEX_RES = {
-    k: re.compile(rb"/" + k.encode() + rb"\s*<([0-9A-Fa-f\s]+)>")
+    k: re.compile(rb"/" + k.encode() + rb"\s*<([0-9A-Fa-f\s]{0,%d})>" % _MAX_INFO_VALUE)
     for k in INFO_KEYS
 }
 
@@ -89,7 +97,10 @@ def _decode(raw: bytes) -> str:
 
 
 def _decode_hex(raw: bytes) -> str:
-    compact = bytes(raw.split())
+    # bytes(list_of_bytes) raises TypeError -- bytes() wants ints. This threw on
+    # 11 of 107 real PDFs (10.3%), every one of which then reported as an
+    # unscannable file. It degraded safely, which is why no synthetic test caught it.
+    compact = b"".join(raw.split())
     try:
         text = bytes.fromhex(compact.decode("ascii"))
     except (ValueError, UnicodeDecodeError):

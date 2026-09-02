@@ -183,13 +183,19 @@ def test_producer_change_across_revisions_is_detected():
     assert analyze(INCREMENTAL).changed_info_keys() == ["Producer"]
 
 
-def test_structure_checks_fire_on_the_edited_pdf():
+def test_structure_checks_raise_signals_not_failures():
+    """Structure findings are SOFT — measured on real data, not chosen on taste.
+
+    107 real PDFs from 20 producers, all legitimate: 10.4% carried more than one
+    revision, 6.2% were modified after creation, 3.1% changed Producer, 12.5%
+    tripped at least one. Re-saving a PDF is ordinary, so these inform the score
+    and never condemn a document alone.
+    """
     from verifier.engine import verify as run
     verdict = run(_invoice(), pdf=analyze(INCREMENTAL))
-    failed = {r.check for r in verdict.failures}
-    assert "pdf_single_revision" in failed
-    assert "pdf_producer_stable" in failed
-    assert "pdf_moddate_consistent" in failed
+    signalled = {r.check for r in verdict.signals}
+    assert {"pdf_single_revision", "pdf_producer_stable", "pdf_moddate_consistent"} <= signalled
+    assert not verdict.failures        # suspicion is not contradiction
 
 
 def test_structure_checks_pass_on_the_original_pdf():
@@ -198,17 +204,24 @@ def test_structure_checks_pass_on_the_original_pdf():
     assert verdict.clean, verdict
 
 
-def test_stripping_the_qr_requires_a_resave_which_structure_catches():
-    """The honest closure for the one move that beats L0-L2.
+def test_stripping_the_qr_leaves_a_trail_but_is_not_a_contradiction():
+    """The honest version of a claim this repo used to overstate.
 
-    A forger who makes every printed number consistent AND deletes the signed QR
-    defeats every data-layer check. But removing the QR from a PDF means saving
-    the PDF, and that appends a revision.
+    Removing a QR from a PDF means re-saving it, which appends a revision — so
+    there IS a trail. But 10.4% of legitimate PDFs carry extra revisions too, so
+    the trail is a suspicion, not proof, and it does not flag the document.
+
+    What actually protects here is that a QR-less document has no external anchor
+    and therefore cannot be CLEARED. See test_phase3.
     """
+    from verifier.models import Clearance
     from verifier.engine import verify as run
-    coherent_but_qr_stripped = _invoice(qr_payload=None)
-    assert run(coherent_but_qr_stripped).clean                      # data layer alone: missed
-    assert not run(coherent_but_qr_stripped, pdf=analyze(INCREMENTAL)).clean   # with L3: caught
+
+    stripped = _invoice(qr_payload=None)
+    verdict = run(stripped, pdf=analyze(INCREMENTAL))
+    assert not verdict.failures                              # no contradiction
+    assert {r.check for r in verdict.signals}                # but a trail
+    assert verdict.clearance() is Clearance.INSUFFICIENT     # and never cleared
 
 
 def test_non_pdf_bytes_are_reported_not_thrown():
