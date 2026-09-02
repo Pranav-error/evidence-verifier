@@ -7,6 +7,15 @@ Built for the Razorpay AI Buildathon, Track 02 — AI Risk Manager.
 
 ---
 
+**Tested against 9 corpora — every one either real, or written by someone else.** A real
+government-signed QR, six real GSTN e-invoice payloads, two real IRP responses, a real Indian
+supplier invoice, 115 real PDFs, and 15 independently-authored layouts.
+**15 real GSTINs accepted, 4 placeholders rejected, 0 false positives anywhere.**
+Fifteen false-positive defects were found and fixed along the way — [twelve of them invisible to
+this project's own corpus](#fifteen-false-positive-defects-and-what-found-each).
+
+---
+
 ## Why pixel forensics is the wrong question now
 
 In February 2026, [AIForge-Doc](https://arxiv.org/html/2602.20569v1) tested the state of the art
@@ -168,43 +177,111 @@ Every line is a fact a reviewer can re-check in ten seconds.
 
 ---
 
-## Validated against real documents
+## What it was tested against
 
-Every number above comes from a corpus this project generated, so the scanner was pointed at
-**107 real PDFs — 183 MB, 20 distinct producers, no forgeries.** Every flag is a false positive
-by construction. It found four defects synthetic data structurally could not expose:
+Nine corpora. **Every one either real, or written by someone else.**
 
-| defect | effect |
-|---|---|
-| Quadratic regex (`(.*?)` under `DOTALL`) | 10.7 MB file took **61 s**; bounded, 1.98 s |
-| `bytes(raw.split())` `TypeError` | **10.3%** of real PDFs unscannable — degraded *safely*, so no test caught it |
-| **PDF-structure checks fired on 12.5% of legitimate documents** | forced the hard/soft split below |
-| Text-layer extraction | usable on only **37.4%** of real PDFs |
+| corpus | n | what it is | flagged |
+|---|---|---|---|
+| **NIC signed QR** | 1 | The **government's own** signed e-invoice QR, from NIC's API sandbox docs. Authentic IRP wire format, RS256, `iss: NIC` | passes |
+| **GSTN e-invoice payloads** | 6 | Official GSTN schema v1.1 — the exact JSON an ERP submits to the IRP. **Real GSTINs of registered entities.** Credit note, debit note, export, discounts | **0** |
+| **IRP responses** | 2 | Two independent **real IRP responses** from unrelated public repos, both `iss: NIC`, both dual-JWS (`SignedInvoice` + `SignedQRCode`) | **0** |
+| **Real Indian supplier invoice** | 1 | A genuinely issued invoice — VMINFOTECH Mumbai, GSTIN `27AAEPM2067P1Z9`, ₹93,392, scanned via Online2PDF | **0** |
+| **Real scanned Indian documents** | 3 | E-way bills, purchase bundles. Badly degraded OCR — `Dolivery`, `GHEMBUR`, `4OOOTI`, `INFOVISIOH` | **0** hard |
+| **Government PDFs** | 5 | GSTN, GST Council, CGST zones. Real Word/Adobe producers | **0** hard |
+| **Personal PDFs** | 107 | 183 MB, 20+ producers, real-world diversity | **0** hard |
+| **Third-party layouts** | 15 | Synthetic but **independently authored**, with ground truth. UAE/Saudi/Kuwait, Arabic, multi-page, poor-scan | **0** |
+| Synthetic invoices | 2,000 | Generated here | **0** |
 
-**The design change.** 10.4% of genuine PDFs carry more than one revision, 6.2% are modified
-after creation, 3.1% change Producer. Re-saving a PDF is ordinary. `pdfstruct.py`'s docstring
-had said *"revision count is evidence, not proof"* since it was written — while the code
-returned `FAIL`. Real data proved the docstring right and the implementation wrong.
+Committed under [`eval/fixtures/`](eval/fixtures/). [`RESULTS.md`](RESULTS.md) is **generated** by
+`eval/run_all_fixtures.py` — every row is this repo's code run against a file in this repo.
 
-Findings now carry a severity. **HARD** — two encodings of one fact disagree, no innocent
-explanation, and only these produce `FLAGGED`. **SOFT** — a circumstance more common among
-forgeries that also happens innocently; it feeds the score and never condemns alone. All three
-structure checks are soft; the text-layer check stays hard.
+### The GSTIN check digit, on real registrations
+
+**15 real GSTINs accepted, 4 developer placeholders rejected. No errors in either direction.**
 
 ```
-real legitimate PDFs scanned      107 / 107
-hard failures (false positives)     0 / 107 = 0.0%
-soft signals (informative only)    14 / 107 = 13.1%
+27AAEPM2067P1Z9  VMINFOTECH, Mumbai — a real issued invoice        valid
+29AAFCC9980M1ZR  29AADCG4992P1ZP  27AAEFP4570C1ZE  33AABCR0347P1ZA  valid
+06AAMCS8709B1ZA  29AAACK5675N1ZU  29AEEPL0813J1ZK  11AAACT3904F1ZZ  valid
+27AAATV2239C1ZP  27AAACO2048K1ZF  27AAATM1969L1Z4                   valid
+
+29AAFCD5862R000  developer placeholder — three trailing digits    rejected
+37BZNPM9430M1KL  03BZNPM9430M1KL  29AWGPV7107B1Z1                 rejected
 ```
 
-Cost: `coherent edit (incremental)` went from 100% to 90.5% hard-flagged, the remainder becoming
-`INSUFFICIENT` rather than `CLEARED`. **No tampered document is cleared in any mode** — the
-load-bearing property is unchanged.
+### End to end, on a government-signed payload
 
-```bash
-find ~/Documents ~/Downloads -maxdepth 5 -iname '*.pdf' > /tmp/pdflist.txt
-python3 eval/real_pdf_validation.py --from-list /tmp/pdflist.txt   # aggregates only
+An e-invoice PDF carrying **NIC's own signed QR** as a real scannable image. Everything read
+back off the page with nothing supplied:
+
 ```
+QR decoded : YES   900 bytes   byte-exact through render → raster → decode
+[PASS] qr_total_matches_printed    signed 7776.3 matches printed 7776.30
+[PASS] qr_seller_gstin_matches     [PASS] qr_buyer_gstin_matches
+[PASS] qr_docno_matches            [PASS] qr_date_matches_printed
+[PASS] irn_well_formed
+```
+
+Then inflate the printed total and leave the QR alone — the move a forger actually makes,
+because re-signing needs the IRP private key:
+
+```
+FAIL: signed total is 7776.3, document prints 9776.30 (off by 2000.00)
+      — the QR cannot be re-signed
+```
+
+---
+
+## Fifteen false-positive defects, and what found each
+
+**Twelve were invisible to the corpus this project generated.**
+
+| defect | rate | found by |
+|---|---|---|
+| Exact amount-in-words comparison | 45.3% | own corpus |
+| Paise parser eating rupee words | 22.0% | own corpus |
+| Part payments read as overclaims | 7.75% | own corpus |
+| PDF-structure checks treated as hard failures | **12.5%** | 107 real PDFs |
+| `bytes(list)` TypeError | 10.3% unscannable | 107 real PDFs |
+| Quadratic regex — **61 s** on one file | performance | 107 real PDFs |
+| UTF-16 Producer mojibake | readability | government PDFs |
+| Line discount ignored | **33%** | 6 real GSTN e-invoices |
+| Other charges ignored | (same) | 6 real GSTN e-invoices |
+| Invoice discount applied at the wrong stage | (same) | 6 real GSTN e-invoices |
+| **Compensation cess missing entirely** | ₹747 / ₹1,711 off | 2 real IRP responses |
+| **Field parsers 0/15, six confidently wrong** | 40% wrong | 15 independent layouts |
+| Discount semantics assumed one convention | — | 15 independent layouts |
+| GST slab check had no jurisdiction gate | Saudi 15% VAT flagged | 15 independent layouts |
+| **Mixed tax rates** — 28% + 18% blends to 25.53% | real invoice flagged | 1 real supplier invoice |
+
+### The measurement that justifies all of it
+
+Fixing the invoice-discount bug made the **synthetic** false-positive rate jump from
+**0.00% to 19.75%**.
+
+The generator applied the discount to the subtotal; the checker expected it there. Generator and
+checker **shared the same wrong assumption**, agreed perfectly, and reported 0% while the model
+was wrong.
+
+> **A self-generated corpus cannot find an error in the mental model that produced it.**
+
+### Two examples of what real documents actually teach
+
+**Compensation cess.** Two real IRP responses would not reconcile — off by ₹747.50 and
+₹1,711.40. Cess is levied on top of GST on tobacco, coal, aerated drinks and vehicles, in
+separate `ValDtls` fields. The model had no term for it. Six real GSTN payloads had not surfaced
+it, because none of them carried cess.
+
+**OCR damage is not forgery.** A real e-way bill's GSTIN failed its check digit — and
+`27AABCI5538B1ZU` *is* valid. The OCR read `Z` as `U`, in a document that also produced
+`Dolivery` and `INFOVISIOH`. Flagging that hard would accuse an honest merchant because their
+invoice was scanned. The tempting fix — "if one edit makes it valid, call it damage" — was
+**measured first and is worthless**: an invalid GSTIN has ~14.4 valid single-edit neighbours out
+of 525. Position 13 is `Z` by convention, so that *specific* repair is 1-in-36 evidence, and only
+that case is softened.
+
+Full account in [`JOURNAL.md`](JOURNAL.md).
 
 ## Known limits, stated rather than found
 
@@ -212,13 +289,16 @@ python3 eval/real_pdf_validation.py --from-list /tmp/pdflist.txt   # aggregates 
 - **B2C receipts** below the e-invoicing threshold carry no signed QR at all.
 - **A coherent rebuild with the QR removed** cannot be distinguished from a genuine B2C invoice
   — there is no evidence in either. It is never cleared, but it is not detected.
-- **`verifier/textlayer.py`** yields a usable text layer on **37.4% of real PDFs** — measured,
-  not estimated. CID fonts, custom encodings and object streams defeat a regex scanner;
-  `pdfplumber` is a drop-in swap behind `extract_text()` and belongs there before production use.
-- **No real GST invoice has been through this.** The 107 real PDFs validated the structure and
-  extraction layers — where the bugs were — but they are papers and reports, not invoices. The
-  signed-QR path, the GSTIN check digit and the arithmetic layer remain validated on synthetic
-  documents only. **No real forgery has been tested.**
+- **Text extraction**: the dependency-free scanner yields usable text on **42.5%** of 113 real
+  PDFs; `pdfplumber` on **93.8%**. The core verifier still runs on the standard library alone.
+- **No real forgery has been tested.** Every tampered document is generated by this project.
+  This is the largest remaining gap and it is not closable from public sources — nobody
+  publishes fraud corpora.
+- **No signature verified.** Needs the IRP public certificate. The zero-key payload comparison
+  carries the detection either way.
+- **RTL layouts are unparsed.** The extractor returns `None` on Arabic and bilingual invoices —
+  declining rather than guessing, and recorded as a failure in `RESULTS.md` rather than
+  reclassified.
 - **Shadow attacks** — well-formed, standard-compliant incremental updates — leave a revision
   chain, but so do legitimate workflows. Revision count is evidence, not proof, and is weighted
   as one feature among many.
