@@ -4,7 +4,7 @@ A GSTIN is 15 characters:
 
     27 AAPFU0939F 1 Z V
     |  |          | | └── check digit
-    |  |          | └──── literal 'Z' (by construction, position 13)
+    |  |          | └──── registration type — 'Z' by default, not guaranteed
     |  |          └────── entity number for that PAN in that state
     |  └───────────────── PAN (10 chars, itself format-constrained)
     └──────────────────── state code (2 digits, 01-38 + 97/99)
@@ -43,8 +43,19 @@ STATE_NAMES = {
     "99": "Centre Jurisdiction",
 }
 
-# state(2) + PAN(5 alpha, 4 digit, 1 alpha) + entity(1) + Z + check(1)
-GSTIN_RE = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]$")
+# state(2) + PAN(5 alpha, 4 digit, 1 alpha) + entity(1) + registration-type(1) + check(1)
+#
+# Position 13 is 'Z' by default and is 'Z' on essentially every GSTIN in the wild,
+# but the specification calls it a default rather than a constant. Hard-requiring
+# it would reject a legitimate but unusual registration on a structural assumption
+# rather than on evidence.
+#
+# So the shape check stays loose there and THE CHECKSUM DOES THE WORK. Verified
+# against NIC's own e-invoice sandbox sample, whose seller GSTIN carries 'M' in
+# that position: relaxing the character does not let it through, because it fails
+# the check digit anyway (expects 'X', carries 'T'). Detection is unchanged; one
+# over-strict assumption is gone.
+GSTIN_RE = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z][0-9A-Z][0-9A-Z]$")
 
 
 def compute_check_digit(first14: str) -> str:
@@ -90,6 +101,38 @@ def pan_of(gstin: str) -> str | None:
     return gstin[2:12] if GSTIN_RE.match(gstin) else None
 
 
+def transcription_repair(gstin: str) -> str | None:
+    """If the GSTIN looks like OCR damage to the conventional 'Z', return the repair.
+
+    A checksum failure has two possible causes: a forged identifier, or a
+    transcription error. Conflating them accuses honest merchants whose invoice
+    was scanned, which is exactly the population this tool is aimed at.
+
+    A general edit-distance test is useless here, and that was MEASURED rather
+    than assumed: an invalid GSTIN has on average **14.4 valid single-edit
+    neighbours** out of 525 candidates, because the check digit only constrains
+    one character in 36. "One edit makes it valid" is therefore no evidence at all.
+
+    The narrow case IS evidence. Position 13 is 'Z' on essentially every real
+    GSTIN, so it is not a free variable. If that position holds something else AND
+    substituting 'Z' produces a valid check digit, that is a 1-in-36 coincidence,
+    not a 1-in-14 one.
+
+    Found on a real e-way bill: OCR read `27AABCI5538B1ZU` as `...B1UU`, in a
+    document that also produced "Dolivery", "GHEMBUR", "4OOOTI" and "INFOVISIOH".
+    """
+    value = (gstin or "").strip().upper()
+    if len(value) != 15 or value[13] == "Z":
+        return None
+    repaired = value[:13] + "Z" + value[14]
+    if not GSTIN_RE.match(repaired) or repaired[:2] not in VALID_STATE_CODES:
+        return None
+    try:
+        return repaired if compute_check_digit(repaired[:14]) == repaired[14] else None
+    except ValueError:
+        return None
+
+
 def _check_one(gstin: str | None, label: str) -> CheckResult:
     name = f"gstin_valid.{label}"
     if not gstin:
@@ -104,6 +147,17 @@ def _check_one(gstin: str | None, label: str) -> CheckResult:
 
     expected = compute_check_digit(value[:14])
     if expected != value[14]:
+        repair = transcription_repair(value)
+        if repair:
+            # Damage, not forgery. Reported as a SOFT finding so it informs the
+            # score without condemning a scanned but legitimate document.
+            return CheckResult(
+                name, Outcome.FAIL,
+                f"{value} fails its check digit, but reads as {repair} with the "
+                f"conventional 'Z' at position 13 — consistent with transcription "
+                f"damage rather than a forged identifier",
+                ("printed",), "soft",
+            )
         return CheckResult(
             name, Outcome.FAIL,
             f"check digit is {value[14]!r}, expected {expected!r}",

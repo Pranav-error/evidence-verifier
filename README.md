@@ -241,6 +241,8 @@ held by the Invoice Registration Portal, which is the entire reason the layer wo
 
 | File | Contents |
 |---|---|
+| [`JOURNAL.md`](JOURNAL.md) | **The whole build, honestly** — every phase, all 15 false-positive defects, and what was got wrong and corrected |
+| [`RESULTS.md`](RESULTS.md) | Generated pass/fail table over every committed fixture |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Fact-flow diagram, layer table, integration surface |
 | [`docs/02-threat-model.md`](docs/02-threat-model.md) | Attack A vs Attack B; the six-encoding trap; coverage matrix |
 | [`docs/03-verification-stack.md`](docs/03-verification-stack.md) | Layers L0–L4 in detail |

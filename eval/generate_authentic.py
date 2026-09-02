@@ -131,9 +131,18 @@ def generate_invoice(rng: random.Random) -> Invoice:
 
     gross = sum((li.amount for li in items), Decimal("0"))
 
-    # ~20% of real invoices carry a discount line
-    discount = _money(gross * Decimal(rng.choice(["0.02", "0.05", "0.10"]))) if rng.random() < 0.2 else None
-    subtotal = _money(gross - (discount or Decimal("0")))
+    # Corrected against six real GSTN e-invoice payloads: ValDtls.AssVal is the
+    # plain sum of line taxable values, and ValDtls.Discount is an invoice-level
+    # discount applied AFTER tax on the way to TotInvVal. The generator previously
+    # subtracted it from the subtotal, which is not what the schema does -- and
+    # because the generator and the checker shared the same wrong assumption, the
+    # error was invisible until real invoices were loaded.
+    subtotal = _money(gross)
+    discount = (_money(gross * Decimal(rng.choice(["0.02", "0.05", "0.10"])))
+                if rng.random() < 0.2 else None)
+
+    # ~15% carry freight/insurance/packing between the taxable value and the total
+    other_charges = _money(Decimal(rng.randint(50, 800))) if rng.random() < 0.15 else None
 
     tax = _money(subtotal * rate / Decimal("100"))
     if intra_state:
@@ -142,7 +151,8 @@ def generate_invoice(rng: random.Random) -> Invoice:
     else:
         cgst, sgst, igst = None, None, tax
 
-    pre_round = subtotal + tax
+    pre_round = (subtotal + tax + (other_charges or Decimal("0"))
+                 - (discount or Decimal("0")))
     # ~40% print a rounding-off line to reach a whole rupee
     if rng.random() < 0.4:
         total = pre_round.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
@@ -210,6 +220,7 @@ def generate_invoice(rng: random.Random) -> Invoice:
         subtotal=subtotal,
         cgst=cgst, sgst=sgst, igst=igst,
         discount=discount,
+        other_charges=other_charges,
         rounding=rounding,
         total=total,
         amount_in_words=words,

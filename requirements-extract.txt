@@ -1,0 +1,8 @@
+# OPTIONAL. The verifier core needs none of this — `deep_extract=False` runs on the
+# standard library alone. These enable reading encodings off a real document.
+pdfplumber          # encoding #2 — text layer, incl. CID fonts and object streams
+pypdfium2           # page rendering
+opencv-python-headless  # QR decode (no system library, unlike pyzbar)
+pytesseract         # encoding #1 — OCR of the render; needs the tesseract binary
+pillow
+qrcode              # eval harness only, for building test documents

@@ -71,16 +71,26 @@ class CheckResult:
 
 @dataclass
 class LineItem:
+    """One line. `amount` is the TAXABLE value, after any line-level discount.
+
+    `discount` and `other_charges` exist because real invoices use them and this
+    project's first arithmetic model did not. Measured against six real GSTN
+    e-invoice payloads, ignoring them produced a 33% false-positive rate.
+    """
+
     description: str = ""
     quantity: Decimal = Decimal("1")
     unit_price: Decimal = Decimal("0")
-    amount: Decimal | None = None       # stated line total, if printed
+    amount: Decimal | None = None       # taxable value, AFTER line discount
     hsn: str | None = None
     tax_rate: Decimal | None = None     # percent, e.g. Decimal("18")
+    discount: Decimal | None = None     # line-level discount
+    other_charges: Decimal | None = None  # freight, insurance, packing
 
     @property
     def computed_amount(self) -> Decimal:
-        return self.quantity * self.unit_price
+        """qty x price, less any line-level discount — the GSTN AssAmt rule."""
+        return self.quantity * self.unit_price - (self.discount or Decimal("0"))
 
     @property
     def stated_or_computed(self) -> Decimal:
@@ -110,7 +120,14 @@ class Invoice:
     cgst: Decimal | None = None
     sgst: Decimal | None = None
     igst: Decimal | None = None
+    # Compensation cess and state cess. Levied on top of GST on select goods
+    # (tobacco, aerated drinks, coal, motor vehicles) and carried as separate
+    # ValDtls fields. Found on two real IRP responses; omitting them made a
+    # legitimate invoice look 747.50 short.
+    cess: Decimal | None = None
+    state_cess: Decimal | None = None
     discount: Decimal | None = None
+    other_charges: Decimal | None = None   # invoice-level freight/insurance/packing
     rounding: Decimal | None = None
     total: Decimal | None = None
     amount_in_words: str | None = None
@@ -133,8 +150,14 @@ class Invoice:
 
     @property
     def tax_total(self) -> Decimal | None:
+        """GST only — CGST + SGST + IGST. Cess is levied separately."""
         parts = [p for p in (self.cgst, self.sgst, self.igst) if p is not None]
         return sum(parts, Decimal("0")) if parts else None
+
+    @property
+    def cess_total(self) -> Decimal:
+        return sum((c for c in (self.cess, self.state_cess) if c is not None),
+                   Decimal("0"))
 
 
 class Clearance(str, Enum):

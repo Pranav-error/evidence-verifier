@@ -93,6 +93,20 @@ class PDFStructure:
 
 
 def _decode(raw: bytes) -> str:
+    """Decode a PDF literal string, honouring the UTF-16 byte-order mark.
+
+    PDF literal strings may be UTF-16BE with a leading FE FF. Decoding those as
+    latin-1 yields the mojibake 'þÿ M i c r o s o f t ...' -- seen on real
+    Microsoft Word output in official GSTN documents. That matters here because
+    Producer values are compared ACROSS REVISIONS: a mis-decoded value still
+    compares equal to itself, but it is unreadable in a verdict a human is meant
+    to check by hand.
+    """
+    if raw[:2] in (b"\xfe\xff", b"\xff\xfe"):
+        try:
+            return raw.decode("utf-16", errors="replace").strip()
+        except (UnicodeDecodeError, LookupError):
+            pass
     return raw.decode("latin-1", errors="replace").strip()
 
 
