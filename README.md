@@ -130,7 +130,32 @@ returning a number it cannot stand behind. That refusal is tested.
 
 ---
 
-## Run it
+## See it work
+
+```bash
+python3 -m venv .venv && ./.venv/bin/pip install -r requirements-extract.txt
+./.venv/bin/python demo.py
+```
+
+Six forger moves against one invoice carrying **NIC's own signed QR**. Every failure line is
+real output. The failures peel off one at a time as the forger fixes each encoding — until only
+the government signature is left standing, and then he deletes it:
+
+```
+MOVE 1  inpaint the total          qr_total · tax_reconciles · words · text_layer
+MOVE 2  edit the text layer too    qr_total · tax_reconciles · words
+MOVE 3  rewrite amount-in-words    qr_total · tax_reconciles
+MOVE 4  make the arithmetic close  qr_total
+MOVE 5  rebuild the PDF clean      qr_total   ← the QR cannot be re-signed
+MOVE 6  delete the QR              nothing fails — and it is INSUFFICIENT, not CLEARED
+```
+
+> **"Clean" and "cleared" are different claims.** He did not defeat the checks; he removed the
+> evidence. He gets a human reviewer, not an approval. And for invoices with no QR, the Razorpay
+> payment record is the anchor — you can inflate a receipt, you cannot inflate the payment it
+> documents.
+
+## Run the tests
 
 ```bash
 python3 -m venv .venv && ./.venv/bin/pip install pytest
