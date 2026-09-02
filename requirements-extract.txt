@@ -6,3 +6,4 @@ opencv-python-headless  # QR decode (no system library, unlike pyzbar)
 pytesseract         # encoding #1 — OCR of the render; needs the tesseract binary
 pillow
 qrcode              # eval harness only, for building test documents
+mcp
