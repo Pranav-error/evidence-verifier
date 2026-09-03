@@ -60,19 +60,15 @@ that evaluated 14 methods across 8 datasets and concluded none of them work out 
 
 | File | Contents |
 |---|---|
-| [`SUBMISSION.md`](SUBMISSION.md) | Draft answers for the application form |
+| [`SUBMISSION.md`](SUBMISSION.md) | Draft answers for the application form, written to the four grading criteria |
 | [`DIAGRAM.md`](DIAGRAM.md) | **Architecture reference** — the idea, the pipeline, the verdict, as diagrams |
 | [`FAILURES.md`](FAILURES.md) | **Failure register** — all 19 defects, what exposed each, and the test pinning it |
-| [`TESTS.md`](TESTS.md) | **Test inventory** — 282 tests by file and by kind, generated from source |
+| [`TESTS.md`](TESTS.md) | **Test inventory** — by file and by kind, generated from source |
 | [`JOURNAL.md`](JOURNAL.md) | **The whole build, honestly** — every phase, all 15 defects, and everything got wrong and corrected |
-| [`docs/01-track-decision.md`](docs/01-track-decision.md) | Why Track 02 verifier; why not the four printed example directions |
 | [`docs/02-threat-model.md`](docs/02-threat-model.md) | Attack A vs Attack B; the six-encoding trap; the coverage matrix |
 | [`docs/03-verification-stack.md`](docs/03-verification-stack.md) | Layers L0–L4, cheapest and most certain first |
 | [`docs/04-metrics-and-calibration.md`](docs/04-metrics-and-calibration.md) | The DocForge-Bench calibration finding; conformal risk control; the three numbers to report |
 | [`docs/05-corpus.md`](docs/05-corpus.md) | Dataset licence findings; corpus design; the offence-capability boundary |
-| [`docs/06-razorpay-integration.md`](docs/06-razorpay-integration.md) | Disputes API, the MCP dispute-tool gap, `razorpay/ifsc`, Blade, `ai-playbook` |
-| [`docs/07-build-plan.md`](docs/07-build-plan.md) | Phases, and the three submission deliverables |
-| [`docs/08-open-questions.md`](docs/08-open-questions.md) | What is still unverified and must be checked before committing |
 | [`docs/09-phase1-results.md`](docs/09-phase1-results.md) | **Phase 1 results** — 0.00% clean-document FP rate, and the two bugs the experiment caught |
 | [`docs/10-phase2-results.md`](docs/10-phase2-results.md) | **Phase 2 results** — L0 signed QR + L3 PDF structure; Attack B caught 100%; the two remaining holes |
 | [`docs/11-phase3-results.md`](docs/11-phase3-results.md) | **Phase 3 results** — real PDF bytes, the payment anchor, and the three-way verdict: no tampered document cleared |
@@ -85,7 +81,6 @@ that evaluated 14 methods across 8 datasets and concluded none of them work out 
 | [`docs/19-real-supplier-invoice.md`](docs/19-real-supplier-invoice.md) | **A real Indian supplier invoice** — the mixed-rate defect |
 | [`docs/20-ocr-damage-vs-forgery.md`](docs/20-ocr-damage-vs-forgery.md) | Three more real scans — telling OCR damage from forgery |
 | [`research/sources.md`](research/sources.md) | Full bibliography with what each source established |
-| [`research/findings-log.md`](research/findings-log.md) | Every research finding from the session, with numbers |
 
 ---
 
@@ -138,7 +133,6 @@ Two constraints found during research that change day one:
 - **DocTamper is unusable** — non-commercial, universities and research institutions only,
   requires a signed form from a full-time employee of such an institute. See `docs/05-corpus.md`.
 - **Razorpay test mode cannot create disputes** — no `POST /disputes` endpoint exists.
-  A synthetic fixture set is required regardless. See `docs/06-razorpay-integration.md`.
 
 Both point the same way: **no Indian GST invoice forgery corpus exists anywhere.** Building
 one removes the licensing blocker and is a citable artifact in its own right.
