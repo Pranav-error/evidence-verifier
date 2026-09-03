@@ -60,6 +60,9 @@ that evaluated 14 methods across 8 datasets and concluded none of them work out 
 
 | File | Contents |
 |---|---|
+| [`DIAGRAM.md`](DIAGRAM.md) | **Architecture reference** — the idea, the pipeline, the verdict, as diagrams |
+| [`FAILURES.md`](FAILURES.md) | **Failure register** — all 19 defects, what exposed each, and the test pinning it |
+| [`TESTS.md`](TESTS.md) | **Test inventory** — by file and by kind, generated from source |
 | [`JOURNAL.md`](JOURNAL.md) | **The whole build, honestly** — every phase, all 15 defects, and everything got wrong and corrected |
 | [`docs/01-track-decision.md`](docs/01-track-decision.md) | Why Track 02 verifier; why not the four printed example directions |
 | [`docs/02-threat-model.md`](docs/02-threat-model.md) | Attack A vs Attack B; the six-encoding trap; the coverage matrix |
