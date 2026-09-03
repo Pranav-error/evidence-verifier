@@ -105,6 +105,99 @@ Full register with all 24, each with what exposed it and the test pinning it:
 
 ---
 
+## The second thing that broke: I was inventing the threat model
+
+**This is the answer I would give if asked what changed my mind about the problem itself.**
+
+### The gap I could not close
+
+Every detection number I had was against tampering **I invented**. I wrote the attacks and I
+wrote the checks, so of course they met. To fix that I needed real forged invoices.
+
+**They do not exist publicly.** DocTamper — the standard academic corpus — is licensed to
+universities and research institutes only, and requires a signed form from a full-time employee
+of one. I am a student. Beyond that I searched GSTN, the GST Council, two CGST zone portals,
+GSTZen's sample library, and GitHub code search. Issued invoices carry real trading parties'
+commercial details, so nobody publishes them — and nobody publishes fraud corpora at all.
+
+For a while my honest position was: *"no real forgery has been tested, and that gap is not
+closable from public sources."*
+
+### The pivot
+
+If I cannot get the forged documents, I can get the **adjudicated record of the forgeries**.
+
+Indian courts and regulators publish judgments that describe, in detail and under adversarial
+scrutiny, exactly how a fraud was detected — with the defence contesting every step. That is
+better than a corpus in one specific way: **a corpus tells you what forgeries look like; a
+judgment tells you what actually caught one.**
+
+### What real fraud turned out to be
+
+It contradicted my design.
+
+**My threat model was single-document.** I was checking one invoice very carefully. Real Indian
+invoice fraud is **set-level**, and four independent sources say so:
+
+| source | the tell |
+|---|---|
+| Delhi HC CRL.A. 1142/2015 | *"the Invoice has unique number, which cannot be repeated in any other Bill given to any other Party"* |
+| NCLT CP (IB)-443/ND/2023 | two invoices, same number, same date, same ₹50,93,032 |
+| Jharkhand HC, Surendra Prasad v. CBI | 12 invoices sharing assignment number `20052345B001717` |
+| **CAG audit of Jharkhand** | **360 fake invoices, ₹7.61 crore** — 12 sharing one code in a single example |
+
+**Three courts and a government audit, across unrelated frauds, all turning on invoice-number
+reuse — and I had no check for it.**
+
+The NCLT case added two more I had not imagined:
+
+- **The claim did not match the documents.** ₹1,88,66,181 claimed against nine invoices totalling
+  ₹1,17,26,178 — a gap of ₹71,40,003 the petition never explained.
+- **Threshold gaming.** The disputed ₹50,93,032 invoice existed to carry the claim over the
+  ₹1 crore floor in Section 4 of the IBC. Without it the remainder came to ₹66,33,146 and the
+  petition was dismissed.
+
+And the CCI/NCLAT bid-rigging record showed a pattern my new check **still missed**: three
+invoices to three different bidders, at `2:37 PM` on three different days. Different numbers,
+different dates — so my amount/date/number fingerprint saw nothing. The investigator's own
+question was *"How is the invoice submitted by your firm and that of M/s Yash Ornaments having
+same time i.e. 02:37 PM?"* The answer was *"I do not know."*
+
+### Scored against a judgment
+
+I reconstructed the NCLT case from the figures in the order and ran the new checks, telling them
+nothing about which document was disputed:
+
+```
+[FAIL] set.claim_matches_documents
+       unexplained gap of 7140003.00
+[FAIL] set.not_threshold_dependent
+       above ₹1 crore — IBC Section 4 minimum default, but removing a single
+       document of 5093032 drops it to 6633146.00. Examine that document first
+```
+
+**It named the exact invoice the Tribunal found fabricated, for the reason the Tribunal gave.**
+
+### The discipline that came with it
+
+I verified every factual claim against the primary source before using it. **Two did not
+survive.** The CCI order was cited for invoice numbers that appear nowhere in it — they are in
+the NCLAT appeal. And an audit figure was reported as 16 when the document says 12.
+
+Verifying them also caught **two errors of my own**: a legal citation fifteen years anachronistic
+to the case it rested on, and a fingerprint that missed the very case that motivated it.
+
+### The limit, stated plainly
+
+The judgments are public. **The exhibit scans are not.** I obtained no invoice images, so this is
+an **externally verified evidence set, not an image corpus** — and **no detection metric in this
+project is computed on it.** It tells me which checks should exist. The recall number remains the
+one from a randomised adversary: **0 of 2,302 material overclaims cleared.**
+
+I would rather say that than dress up six court cases as a benchmark.
+
+---
+
 ## Two shorter ones, if there is room
 
 **A test that would have passed a broken extractor.** I compared two text extractors by output
