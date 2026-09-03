@@ -233,19 +233,50 @@ def check_no_identical_documents_to_different_parties(ds: DocumentSet) -> CheckR
         key = (str(inv.total), inv.invoice_date, normalise_number(inv.invoice_number))
         fingerprints.setdefault(key, set()).add(inv.buyer_gstin or "<no buyer>")
 
+    # Same amount, same minute of the day, different buyers. Verified from the
+    # NCLAT record in Competition Appeal (AT) No. 38 of 2022, where the
+    # investigator put it to the bidder directly:
+    #
+    #   "Invoice bearing no. 7000 dated 01.07.2017(2:37PM) issued in favour of
+    #    M/s Satish Kumar Agarwal. Invoice bearing no. 7017 dated 17.07.2017
+    #    (2:37PM) in favour of M/s Siddhi Vinayak & Sons & Invoice bearing no.
+    #    7001 dated 07.07.2017(2:37PM) in favour of M/s Yash Ornaments"
+    #   "How is the invoice submitted by your firm and that of M/s Yash Ornaments
+    #    having same time i.e. 02:37 PM?"  "I do not know."
+    #
+    # Those three differ in NUMBER and in DATE, so the fingerprint above misses
+    # them entirely. What they share is the amount and the exact minute — because
+    # they were produced in one sitting.
+    timed: dict[tuple, set[str]] = {}
+    for inv in ds.invoices:
+        if inv.total is None or not inv.invoice_time:
+            continue
+        timed.setdefault((str(inv.total), inv.invoice_time),
+                         set()).add(inv.buyer_gstin or inv.invoice_number or "<unnamed>")
+    minute_clash = {k: v for k, v in timed.items() if len(v) > 1}
+
     shared = {k: v for k, v in fingerprints.items() if len(v) > 1}
     if not fingerprints:
         return CheckResult(name, Outcome.NOT_APPLICABLE, "no valued documents", ENC, SOFT)
-    if not shared:
+    if not shared and not minute_clash:
         return CheckResult(name, Outcome.PASS,
                            "no document is repeated across counterparties", ENC, SOFT)
 
-    key, buyers = next(iter(shared.items()))
+    if shared:
+        key, buyers = next(iter(shared.items()))
+        return CheckResult(
+            name, Outcome.FAIL,
+            f"an identical document (amount {key[0]}, date {key[1]}, number {key[2]}) "
+            f"appears against {len(buyers)} different counterparties — parties that "
+            f"should share nothing are sharing a document", ENC, SOFT,
+        )
+
+    key, parties = next(iter(minute_clash.items()))
     return CheckResult(
         name, Outcome.FAIL,
-        f"an identical document (amount {key[0]}, date {key[1]}, number {key[2]}) "
-        f"appears against {len(buyers)} different counterparties — parties that "
-        f"should share nothing are sharing a document", ENC, SOFT,
+        f"{len(parties)} documents for different parties carry the same amount "
+        f"({key[0]}) and the same time of day ({key[1]}) on different dates — "
+        f"consistent with being produced in one sitting", ENC, SOFT,
     )
 
 

@@ -110,6 +110,7 @@ class Invoice:
     buyer_gstin: str | None = None
     invoice_number: str | None = None
     invoice_date: str | None = None          # ISO-8601 date
+    invoice_time: str | None = None          # HH:MM if the document prints one
     stated_weekday: str | None = None        # if the document prints one
     supplier_state_code: str | None = None   # from the printed address
     ifsc: str | None = None

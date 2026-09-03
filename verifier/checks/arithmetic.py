@@ -270,22 +270,33 @@ def check_date_weekday_consistent(invoice: Invoice) -> CheckResult:
 
 
 def check_tax_charged_requires_gstin(invoice: Invoice) -> CheckResult:
-    """GST cannot be charged by an unregistered supplier.
+    """Tax cannot be collected by a supplier with no registration number.
 
-    Rule 46 of the CGST Rules requires the supplier's GSTIN on a tax invoice, and
-    only a registered person may collect GST at all. So tax on the face of a
-    document with no registration number behind it is an anomaly.
+    Under the current Indian regime, Rule 46 of the CGST Rules requires the
+    supplier's GSTIN on a tax invoice, and only a registered person may collect
+    GST at all. Tax on the face of a document with no registration number behind
+    it is an anomaly.
 
-    From CBI v. M/s Dwarkadhish Spinners Ltd. (Delhi District Court, CC 266/19),
-    on a fabricated invoice from "M/s AMBA Traders" — the witness's own words:
+    THE PRINCIPLE IS COURT-CITED; THE STATUTE IS NOT ITS SOURCE.
+    In CBI v. M/s Dwarkadhish Spinners Ltd. (Delhi District Court, CC 266/19), a
+    witness identified exactly this discrepancy on the forged invoice
+    Ex.PW8/A (D-4; page-272), verbatim:
 
-        "GST was charged on the sale of machinery but the invoice did not
-         contain the GST number of M/s AMBA Traders."
+        "although it was claimed in the invoice that CGST was charged on the
+         sale of machinery but the invoice did not contain the GST number of
+         M/s AMBA Traders"
+
+    But that invoice is dated **03.10.2002**, and GST did not exist in India until
+    1 July 2017 — so the testimony, given decades later, uses modern terminology
+    for a pre-GST document. The case therefore supports the PRINCIPLE that tax
+    charged without a registration number is a forgery indicator; it cannot be
+    authority for Rule 46, which post-dates it by fifteen years. Recorded because
+    a glass-box tool that prints a wrong legal basis in its verdict is worse than
+    one that prints none.
 
     SOFT, deliberately. A missing GSTIN is also what OCR damage looks like: this
     project measured a real e-way bill whose GSTIN was mangled by a scanner, and
-    the whole design refuses to convert an extraction failure into an accusation.
-    The signal is real; the certainty is not.
+    the design refuses to convert an extraction failure into an accusation.
     """
     name = "tax_charged_requires_gstin"
     enc = ("printed",)
@@ -311,8 +322,7 @@ def check_tax_charged_requires_gstin(invoice: Invoice) -> CheckResult:
     return CheckResult(
         name, Outcome.FAIL,
         f"tax of {tax} is charged but the document carries no supplier GSTIN — "
-        f"only a registered person may collect GST, and Rule 46 requires the "
-        f"number on the invoice",
+        f"only a registered person may collect GST",
         enc, "soft",
     )
 

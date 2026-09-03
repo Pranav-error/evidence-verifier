@@ -210,3 +210,56 @@ def test_different_documents_to_different_parties_pass():
                           ("120", "310000", "09AAACS2222B1Z6")]])
     assert _result(verify_set(ds),
                    "set.no_identical_documents_to_different_parties").outcome is Outcome.PASS
+
+
+def test_same_amount_and_minute_across_parties_is_caught():
+    """Competition Appeal (AT) No. 38 of 2022, verified against the NCLAT record.
+
+    Invoices 7000 (01.07.2017), 7017 (17.07.2017) and 7001 (07.07.2017), all at
+    2:37 PM, to three different bidders. The investigator asked "How is the
+    invoice submitted by your firm and that of M/s Yash Ornaments having same time
+    i.e. 02:37 PM?" and got "I do not know."
+
+    Different numbers AND different dates, so the amount/date/number fingerprint
+    misses them. The shared minute is the tell.
+    """
+    ds = DocumentSet(invoices=[
+        Invoice(invoice_number="7000", invoice_date="2017-07-01",
+                invoice_time="14:37", total=D("245000"), buyer_gstin="09AAACY1111A1Z5"),
+        Invoice(invoice_number="7017", invoice_date="2017-07-17",
+                invoice_time="14:37", total=D("245000"), buyer_gstin="09AAACS2222B1Z6"),
+        Invoice(invoice_number="7001", invoice_date="2017-07-07",
+                invoice_time="14:37", total=D("245000"), buyer_gstin="09AAACV3333C1Z7"),
+    ])
+    r = _result(verify_set(ds), "set.no_identical_documents_to_different_parties")
+    assert r.outcome is Outcome.FAIL
+    assert "14:37" in r.detail and "one sitting" in r.detail
+
+
+def test_same_minute_to_the_same_party_is_not_a_signal():
+    """A supplier legitimately raises several invoices for one buyer in a batch."""
+    ds = DocumentSet(invoices=[
+        Invoice(invoice_number=f"70{i:02d}", invoice_date="2017-07-01",
+                invoice_time="14:37", total=D("245000"), buyer_gstin="09AAACY1111A1Z5")
+        for i in range(3)])
+    assert _result(verify_set(ds),
+                   "set.no_identical_documents_to_different_parties").outcome is Outcome.PASS
+
+
+def test_different_amounts_at_the_same_minute_are_not_flagged():
+    ds = DocumentSet(invoices=[
+        Invoice(invoice_number="7000", invoice_date="2017-07-01", invoice_time="14:37",
+                total=D("245000"), buyer_gstin="09AAACY1111A1Z5"),
+        Invoice(invoice_number="7017", invoice_date="2017-07-17", invoice_time="14:37",
+                total=D("310000"), buyer_gstin="09AAACS2222B1Z6")])
+    assert _result(verify_set(ds),
+                   "set.no_identical_documents_to_different_parties").outcome is Outcome.PASS
+
+
+def test_twelve_invoices_sharing_one_code_is_hard():
+    """CAG Jharkhand audit: "12 invoices bearing same code, 20052345B001717"."""
+    ds = DocumentSet(invoices=[
+        Invoice(invoice_number="20052345B001717", total=D("160000")) for _ in range(12)])
+    r = _result(verify_set(ds), "set.no_duplicate_invoice_numbers")
+    assert r.outcome is Outcome.FAIL and r.severity == "hard"
+    assert "12 times" in r.detail

@@ -2,7 +2,7 @@
 
 Every defect found in this project, what it cost, what exposed it, and the test that now pins it.
 
-**22 defects.** **Sixteen were invisible to the corpus this project generated** — they required
+**24 defects.** **Eighteen were invisible to the corpus this project generated** — they required
 real documents, an independently-authored corpus, or a randomised search.
 
 | | |
@@ -12,7 +12,7 @@ real documents, an independently-authored corpus, or a randomised search.
 | Performance defects | 1 |
 | Design flaws | 2 |
 | Found by this project's own corpus | 6 |
-| **Found only by outside data or search** | **16** |
+| **Found only by outside data or search** | **18** |
 
 ---
 
@@ -294,6 +294,39 @@ repeated it.
 Indian law must require it.
 **Test** `test_checks.py::test_a_foreign_vat_invoice_is_not_judged_by_indian_rules`
 
+## F-23 · An anachronistic legal citation in a verdict
+**Type** correctness · **Found by** verifying a proposed source against the primary record
+
+`tax_charged_requires_gstin` cited **Rule 46 of the CGST Rules**, anchored to CBI v.
+Dwarkadhish Spinners. That invoice is dated **03.10.2002**; GST did not exist in India
+until **1 July 2017**. The case cannot be authority for a rule that post-dates it by
+fifteen years.
+
+The principle the case supports is sound — a court did rely on tax being charged with no
+registration number. The statutory citation was mine, and it was wrong.
+
+**Why it matters:** this is a glass-box tool whose verdicts are meant to be re-checked by
+hand. **A wrong legal basis printed in a verdict is worse than no legal basis.**
+
+**Fix** The docstring separates the court-cited principle from the current statutory
+basis; the verdict text no longer cites Rule 46.
+
+## F-24 · The identical-document fingerprint missed the real case
+**Type** missed detection · **Found by** verifying the CCI/NCLAT record
+
+`set.no_identical_documents_to_different_parties` fingerprinted on amount, date and
+number. The three invoices in Competition Appeal (AT) No. 38 of 2022 differ in **both
+number and date** — 7000/01.07, 7017/17.07, 7001/07.07 — so the check missed them
+entirely.
+
+What they share is the amount and **the exact minute, 2:37 PM**, across three different
+days and three different buyers. The investigator's own question was *"How is the invoice
+submitted by your firm and that of M/s Yash Ornaments having same time i.e. 02:37 PM?"*
+
+**Fix** Added a timestamp-collision fingerprint: same amount, same minute, different
+parties.
+**Test** `test_document_set.py::test_same_amount_and_minute_across_parties_is_caught`
+
 ---
 
 ## Two bad ideas stopped by measuring first
@@ -330,5 +363,6 @@ it looks like coverage.
 | An implausible result, chased | F-19 |
 | **Two real Indian court judgments** | **F-20** |
 | **Four further judgments (CBI, CCI, Madras HC)** | **F-21, F-22** |
+| **Verifying a proposed source against the primary record** | **F-23, F-24** |
 
-**6 of 22 came from this project's own corpus. 16 did not.**
+**6 of 24 came from this project's own corpus. 18 did not.**
