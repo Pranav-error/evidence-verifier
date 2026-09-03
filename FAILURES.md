@@ -86,6 +86,16 @@ six times over. `extract_text()` had the same shape.
 
 **Fix** Every quantifier bounded. 61 s → 1.98 s; a 109 MB file went from timeout to 4.17 s.
 
+**The severity was understated here for a day.** "61 seconds on one file" was the
+bounded-scope measurement. The unbounded reality only became visible when two validation
+runs started *before* the fix were found still executing **14 hours and 13.5 hours later**,
+at 100% CPU, on the same home directory — roughly 27 CPU-hours consumed by a regex.
+
+They were not stuck; they were making progress at a rate that would never finish. That is
+the honest description of the defect: **on a real corpus it does not terminate in any
+useful time**, which is why bounding the quantifiers was the only way to get a result at
+all. Corrected after the processes were found and killed.
+
 ## F-07 · UTF-16 Producer mojibake
 **Type** correctness · **Impact** unreadable verdicts · **Found by** real government PDFs
 
