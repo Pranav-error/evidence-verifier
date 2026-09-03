@@ -33,6 +33,45 @@ representations no single tool shows at once. Forgery is a compression failure.
 India is the one jurisdiction where this is cheap: a GST e-invoice carries a
 government-signed QR, and a GSTIN carries a check digit.
 
+## Who this is for, and what it is worth
+
+**The user** is the person or agent deciding whether to submit a piece of evidence to a bank —
+Razorpay's Dispute Auto-Responder itself, or the risk-ops analyst behind it. Secondarily, the
+merchant-onboarding reviewer: Razorpay's own blog attributes **58% of Indian payment fraud** to
+faulty identity verification at onboarding.
+
+**The pain point** is that they are deciding on documents nobody checked. The Disputes API
+accepts PDF, PNG and JPG, requires at least one document to contest, and has a hard `respond_by`
+deadline. Nothing in that loop asks whether the document is real — and a merchant who submits a
+doctored delivery receipt escalates a lost chargeback into fraud liability.
+
+**The business impact**, computed rather than asserted (`eval/economics.py`). Measured behaviour
+in, merchant economics as explicit parameters, so nobody mistakes an assumption for a finding:
+
+```
+10,000 disputes · 25,000 evidence documents · 2% forged
+
+MEASURED   wrongly flagged 0.00%   to review 9.50%   overclaims escaped 0.00%
+ASSUMED    ₹45 per review (6 min @ ₹450/hr) · ₹8,500 avg dispute
+
+  auto-cleared, no human time        22,172   (90.5% of genuine)
+  routed to a reviewer                2,828   (283 analyst-hours)
+  genuine documents wrongly accused        0   ← false-positive cost: ₹0
+
+  loss without verification         ₹46.25 L
+  review cost introduced             ₹1.27 L
+  net                               ₹44.98 L
+```
+
+**The honest part is the break-even.** Below a fraud rate of **0.046%** the analyst time costs
+more than the fraud avoided — computed by bisection, not estimated. That is the number that
+tells a merchant whether to deploy this at all, and it exists because **abstention is the only
+term in the model that spends human hours on documents that turn out to be fine.**
+
+Which is why the design cares as much about the 9.5% abstention rate as the 0% false-positive
+rate. A tool that flags nothing wrongly but sends half the queue to a human has not helped
+anyone.
+
 ## Repository
 
 https://github.com/Pranav-error/evidence-verifier

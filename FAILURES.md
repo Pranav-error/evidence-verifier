@@ -2,7 +2,7 @@
 
 Every defect found in this project, what it cost, what exposed it, and the test that now pins it.
 
-**24 defects.** **Eighteen were invisible to the corpus this project generated** — they required
+**26 defects.** **Twenty were invisible to the corpus this project generated** — they required
 real documents, an independently-authored corpus, or a randomised search.
 
 | | |
@@ -11,6 +11,7 @@ real documents, an independently-authored corpus, or a randomised search.
 | Correctness / crash defects | 2 |
 | Performance defects | 1 |
 | Design flaws | 2 |
+| Missing deliverables / wrong claims | 2 |
 | Found by this project's own corpus | 6 |
 | **Found only by outside data or search** | **18** |
 
@@ -327,6 +328,44 @@ submitted by your firm and that of M/s Yash Ornaments having same time i.e. 02:3
 parties.
 **Test** `test_document_set.py::test_same_amount_and_minute_across_parties_is_caught`
 
+## F-25 · False-positive COST was never computed
+**Type** missing deliverable · **Found by** auditing against the track's stated bar
+
+Track 02 asks for *"honest metrics including false-positive cost"*. This project had
+exhaustive false-positive **rates** across nine corpora and had converted none of them
+into money or review load. `docs/04` had even listed *"false-positive cost in rupees,
+with teeth"* as a number to report, and it was never produced.
+
+A rate is not a cost. 0.00% means nothing to a merchant until it is expressed as what
+they pay and what they save.
+
+**Fix** `eval/economics.py` — measured behaviour in, merchant economics as explicit
+parameters, measured and assumed inputs printed separately so neither is mistaken for
+the other.
+
+Related: **Problem Taste** asks for target user, pain point and business impact, and the
+README and submission draft scored **zero mentions** of any of them. A technically deep
+project that never says who uses it.
+
+## F-26 · An asserted break-even, contradicted by the table beneath it
+**Type** wrong claim · **Found by** reading my own output
+
+The economics model closed with *"below roughly 0.5% fraud the tool costs more in analyst
+time than it saves."* The sensitivity table printed **directly underneath** showed a net
+saving of **₹3.54 lakh at 0.2%** — contradicting the sentence by an order of magnitude.
+
+The real figure is **0.046%**. I was wrong by a factor of ten, in prose, immediately above
+the numbers that disproved it.
+
+**Fix** `break_even_fraud_rate()` solves it by bisection, so the prose and the arithmetic
+cannot disagree again.
+**Test** `test_economics.py::test_break_even_is_computed_not_asserted`
+
+**The pattern, for the fourth time in this project:** a plausible number written instead
+of computed. F-10 was a discount stage assumed rather than read from a real payload; F-23
+was a statute cited without checking its date; this was a break-even estimated with the
+answer already on screen.
+
 ---
 
 ## Two bad ideas stopped by measuring first
@@ -364,5 +403,6 @@ it looks like coverage.
 | **Two real Indian court judgments** | **F-20** |
 | **Four further judgments (CBI, CCI, Madras HC)** | **F-21, F-22** |
 | **Verifying a proposed source against the primary record** | **F-23, F-24** |
+| **Auditing against the track's stated bar** | **F-25, F-26** |
 
-**6 of 24 came from this project's own corpus. 18 did not.**
+**6 of 26 came from this project's own corpus. 20 did not.**

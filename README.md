@@ -60,10 +60,10 @@ that evaluated 14 methods across 8 datasets and concluded none of them work out 
 
 | File | Contents |
 |---|---|
-| [`SUBMISSION.md`](SUBMISSION.md) | Draft answers for the application form, written to the four grading criteria |
+| [`SUBMISSION.md`](SUBMISSION.md) | Draft answers for the application form |
 | [`DIAGRAM.md`](DIAGRAM.md) | **Architecture reference** — the idea, the pipeline, the verdict, as diagrams |
 | [`FAILURES.md`](FAILURES.md) | **Failure register** — all 19 defects, what exposed each, and the test pinning it |
-| [`TESTS.md`](TESTS.md) | **Test inventory** — by file and by kind, generated from source |
+| [`TESTS.md`](TESTS.md) | **Test inventory** — 282 tests by file and by kind, generated from source |
 | [`JOURNAL.md`](JOURNAL.md) | **The whole build, honestly** — every phase, all 15 defects, and everything got wrong and corrected |
 | [`docs/02-threat-model.md`](docs/02-threat-model.md) | Attack A vs Attack B; the six-encoding trap; the coverage matrix |
 | [`docs/03-verification-stack.md`](docs/03-verification-stack.md) | Layers L0–L4, cheapest and most certain first |
