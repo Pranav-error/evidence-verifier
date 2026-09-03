@@ -230,10 +230,47 @@ class Verdict:
     def anchors_present(self) -> set[str]:
         return {e for r in self.results if r.ran for e in r.encodings} & self.EXTERNAL_ANCHORS
 
+    # Which check corroborates which FACT against outside evidence. Anchoring is
+    # per-fact, not per-document — a randomised adversarial search found that
+    # treating it as per-document lets 19.3% of identity edits through: a
+    # backdated invoice whose TOTAL matches its payment record was being cleared,
+    # while nothing had verified the date at all.
+    FACT_ANCHORS = {
+        "amount": ("qr_total_matches_printed", "total_matches_payment_record"),
+        "supplier": ("qr_seller_gstin_matches",),
+        "buyer": ("qr_buyer_gstin_matches",),
+        "invoice_number": ("qr_docno_matches",),
+        "date": ("qr_date_matches_printed",),
+        "line_count": ("qr_item_count_matches",),
+    }
+
+    def anchored_facts(self) -> set[str]:
+        """Facts corroborated against evidence the forger does not author."""
+        ran = {r.check for r in self.results if r.ran}
+        return {fact for fact, checks in self.FACT_ANCHORS.items()
+                if ran & set(checks)}
+
+    def unverified_facts(self) -> list[str]:
+        """Facts with NO external corroboration on this document.
+
+        A verdict of CLEARED means the amount was checked against outside
+        evidence and agreed. It does not mean every fact on the page was. This
+        list is what a reviewer needs in order to know what was not covered.
+        """
+        return sorted(set(self.FACT_ANCHORS) - self.anchored_facts())
+
     def clearance(self) -> "Clearance":
+        """FLAGGED / INSUFFICIENT / CLEARED.
+
+        CLEARED is a claim about the AMOUNT specifically: it was compared against
+        evidence outside the document and agreed. Facts with no external
+        corroboration are listed by `unverified_facts()` and are not covered by
+        this verdict — see the FACT_ANCHORS note above for why that distinction
+        had to be made explicit.
+        """
         if self.failures:
             return Clearance.FLAGGED
-        if not self.anchors_present():
+        if "amount" not in self.anchored_facts():
             return Clearance.INSUFFICIENT
         return Clearance.CLEARED
 
