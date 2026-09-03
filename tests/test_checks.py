@@ -167,3 +167,45 @@ def test_a_crashing_check_degrades_to_not_applicable():
     verdict = run(Invoice(), checks=(exploding,))
     assert verdict.results[0].outcome is Outcome.NOT_APPLICABLE
     assert verdict.clean
+
+
+# ---------------------------------- CBI v. Dwarkadhish Spinners: tax without a GSTIN
+
+def test_gst_charged_without_a_gstin_is_a_signal():
+    """CBI v. M/s Dwarkadhish Spinners Ltd. (Delhi District Court, CC 266/19).
+
+    On a fabricated invoice from "M/s AMBA Traders", the witness's own words:
+    "GST was charged on the sale of machinery but the invoice did not contain
+    the GST number of M/s AMBA Traders."
+
+    Only a registered person may collect GST, and Rule 46 requires the number on
+    the invoice.
+    """
+    inv = Invoice(subtotal=Decimal("100000"), cgst=Decimal("9000"),
+                  sgst=Decimal("9000"), total=Decimal("118000"))
+    verdict = verify(inv)
+    r = next(x for x in verdict.results if x.check == "tax_charged_requires_gstin")
+    assert r.outcome is Outcome.FAIL
+    assert not verdict.failures          # SOFT — a missing GSTIN is also OCR damage
+    assert "tax_charged_requires_gstin" in {s.check for s in verdict.signals}
+
+
+def test_a_foreign_vat_invoice_is_not_judged_by_indian_rules():
+    """REGRESSION — the jurisdiction bug, resurfacing.
+
+    Before the gate, this check quoted the Indian CGST Rules at a Dubai VAT
+    invoice, because the generic loader carries a single foreign tax line in the
+    field named after an Indian one. `tax_regime` now has to say IN-GST, or the
+    document must use CGST/SGST, before Rule 46 is invoked at all.
+    """
+    inv = Invoice(subtotal=Decimal("1000"), igst=Decimal("50"), total=Decimal("1050"))
+    r = next(x for x in verify(inv).results if x.check == "tax_charged_requires_gstin")
+    assert r.outcome is Outcome.NOT_APPLICABLE
+    assert "Rule 46 does not apply" in r.detail
+
+
+def test_tax_with_a_gstin_present_passes():
+    inv = Invoice(supplier_gstin="27AAEPM2067P1Z9", subtotal=Decimal("100000"),
+                  cgst=Decimal("9000"), sgst=Decimal("9000"), total=Decimal("118000"))
+    r = next(x for x in verify(inv).results if x.check == "tax_charged_requires_gstin")
+    assert r.outcome is Outcome.PASS

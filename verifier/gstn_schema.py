@@ -97,6 +97,7 @@ def from_payload(payload: dict) -> Invoice:
         other_charges=nonzero("OthChrg"),
         rounding=nonzero("RndOffAmt"),
         total=_dec(val.get("TotInvVal")),
+        tax_regime="IN-GST",
     )
 
 

@@ -269,7 +269,56 @@ def check_date_weekday_consistent(invoice: Invoice) -> CheckResult:
     )
 
 
+def check_tax_charged_requires_gstin(invoice: Invoice) -> CheckResult:
+    """GST cannot be charged by an unregistered supplier.
+
+    Rule 46 of the CGST Rules requires the supplier's GSTIN on a tax invoice, and
+    only a registered person may collect GST at all. So tax on the face of a
+    document with no registration number behind it is an anomaly.
+
+    From CBI v. M/s Dwarkadhish Spinners Ltd. (Delhi District Court, CC 266/19),
+    on a fabricated invoice from "M/s AMBA Traders" — the witness's own words:
+
+        "GST was charged on the sale of machinery but the invoice did not
+         contain the GST number of M/s AMBA Traders."
+
+    SOFT, deliberately. A missing GSTIN is also what OCR damage looks like: this
+    project measured a real e-way bill whose GSTIN was mangled by a scanner, and
+    the whole design refuses to convert an extraction failure into an accusation.
+    The signal is real; the certainty is not.
+    """
+    name = "tax_charged_requires_gstin"
+    enc = ("printed",)
+
+    tax = invoice.tax_total
+    if tax is None or tax == 0:
+        return CheckResult(name, Outcome.NOT_APPLICABLE, "no tax charged", enc, "soft")
+    # JURISDICTION GATE. Rule 46 is Indian law. Without evidence the document
+    # claims the Indian GST regime, "no GSTIN" is the expected state of a
+    # perfectly ordinary UAE or Saudi invoice — measured on a real corpus, where
+    # this check quoted the CGST Rules at a Dubai VAT invoice before the gate
+    # existed. Same lesson as the GST-slab check.
+    if invoice.tax_regime != "IN-GST" and invoice.cgst is None and invoice.sgst is None:
+        return CheckResult(
+            name, Outcome.NOT_APPLICABLE,
+            "not identifiable as an Indian GST invoice — Rule 46 does not apply",
+            enc, "soft")
+    if invoice.supplier_gstin:
+        return CheckResult(name, Outcome.PASS,
+                           f"tax of {tax} charged against GSTIN {invoice.supplier_gstin}",
+                           enc, "soft")
+
+    return CheckResult(
+        name, Outcome.FAIL,
+        f"tax of {tax} is charged but the document carries no supplier GSTIN — "
+        f"only a registered person may collect GST, and Rule 46 requires the "
+        f"number on the invoice",
+        enc, "soft",
+    )
+
+
 CHECKS = (
+    check_tax_charged_requires_gstin,
     check_line_items_sum_to_subtotal,
     check_line_amounts_match_quantity_times_price,
     check_tax_reconciles,

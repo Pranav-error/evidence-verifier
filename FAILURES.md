@@ -2,7 +2,7 @@
 
 Every defect found in this project, what it cost, what exposed it, and the test that now pins it.
 
-**20 defects.** **Fourteen were invisible to the corpus this project generated** — they required
+**22 defects.** **Sixteen were invisible to the corpus this project generated** — they required
 real documents, an independently-authored corpus, or a randomised search.
 
 | | |
@@ -12,7 +12,7 @@ real documents, an independently-authored corpus, or a randomised search.
 | Performance defects | 1 |
 | Design flaws | 2 |
 | Found by this project's own corpus | 6 |
-| **Found only by outside data or search** | **14** |
+| **Found only by outside data or search** | **16** |
 
 ---
 
@@ -267,6 +267,33 @@ span. Scored against the NCLT figures, the threshold check names the exact invoi
 Tribunal found fabricated, for the same reason.
 **Test** `test_document_set.py::test_threshold_dependence_points_at_the_disputed_invoice`
 
+## F-21 · GST charged with no GSTIN went unchecked
+**Type** missing check · **Found by** CBI v. Dwarkadhish Spinners, CC 266/19
+
+On a fabricated invoice supporting a ₹7 crore loan: *"GST was charged on the sale of
+machinery but the invoice did not contain the GST number of M/s AMBA Traders."* Only a
+registered person may collect GST, and Rule 46 of the CGST Rules requires the number on
+the invoice.
+
+**Fix** `tax_charged_requires_gstin`, **soft** — a missing GSTIN is also exactly what OCR
+damage looks like (see F-20's e-way bill).
+**Test** `test_checks.py::test_gst_charged_without_a_gstin_is_a_signal`
+
+## F-22 · The jurisdiction bug, made twice
+**Type** false positive · **Found by** the third-party corpus, again
+
+Adding F-21's check reintroduced **F-14** in a new place: it quoted the **Indian** CGST
+Rules at a **Dubai** VAT invoice, because the generic loader carries a single foreign tax
+line in `igst`, a field named after an Indian tax.
+
+**The same mistake in two different checks.** The first fix gated one check on a GSTIN
+being present; it did not establish a general rule, so the next check citing Indian law
+repeated it.
+
+**Fix** An explicit `tax_regime` on the document, set by the loader. Any check citing
+Indian law must require it.
+**Test** `test_checks.py::test_a_foreign_vat_invoice_is_not_judged_by_indian_rules`
+
 ---
 
 ## Two bad ideas stopped by measuring first
@@ -302,5 +329,6 @@ it looks like coverage.
 | Randomised adversarial search | F-16 |
 | An implausible result, chased | F-19 |
 | **Two real Indian court judgments** | **F-20** |
+| **Four further judgments (CBI, CCI, Madras HC)** | **F-21, F-22** |
 
-**6 of 20 came from this project's own corpus. 14 did not.**
+**6 of 22 came from this project's own corpus. 16 did not.**

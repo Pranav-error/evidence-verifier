@@ -8,6 +8,10 @@ Tribunal actually reached.
 |---|---|
 | **NCLT CP (IB)-443/ND/2023** | Section 9 IBC petition, New Delhi Bench-IV (Avik Televentures) |
 | **Delhi HC CRL.A. 1142/2015** | CBI prosecution; a contractor's bill alleged forged |
+| **Jharkhand HC, Surendra Prasad v. CBI** (2024) | Forged Indian Oil invoices for bitumen |
+| **CBI v. Dwarkadhish Spinners**, CC 266/19 | Fabricated invoice + CA certificate for a ₹7 crore loan |
+| **CCI Suo Motu 01/2020** | Bid-rigging; forged supplier invoices for tender eligibility |
+| **Madras HC, S.G. Engineers v. Salcomp** (2023) | Alleged forged invoices — **complaint quashed** |
 
 These are not invoices, and they are not a forgery corpus. They are something more useful:
 **adjudicated records of how invoice fraud in India is actually detected.**
@@ -117,4 +121,70 @@ read a real judgment will ask about them.
 Exposed as `verify_document_set`, so an agent that has fetched several evidence documents from a
 dispute can cross-check them as a group rather than one at a time.
 
-**302 tests.**
+---
+
+## Four further judgments
+
+**Jharkhand HC, Surendra Prasad v. CBI (2024)** — forged Indian Oil invoices for bitumen.
+Multiple invoices carried the identical assignment number `20052345B001717`:
+
+> *"every invoice challan bears separate serial number and in any circumstance, it cannot be
+> the same"*
+
+**A third independent judgment on invoice-number reuse.** Three courts, three unrelated frauds,
+one tell.
+
+**CBI v. Dwarkadhish Spinners, CC 266/19** — a fabricated invoice from "M/s AMBA Traders"
+supporting a ₹7 crore loan. The witness's own words:
+
+> *"GST was charged on the sale of machinery but the invoice did not contain the GST number of
+> M/s AMBA Traders."*
+
+A concrete, single-document check this project did not have. Only a registered person may
+collect GST, and Rule 46 of the CGST Rules requires the number on the invoice. Now
+`tax_charged_requires_gstin` — **soft**, because a missing GSTIN is also exactly what OCR damage
+looks like, as `docs/20` measured on a real e-way bill.
+
+**CCI Suo Motu Case No. 01 of 2020** — bid-rigging in UP soil-testing e-tenders:
+
+> *"the tax invoices issued by Today Tech Solutions for lab consumables to Yash Solutions, M/s
+> Siddhi Vinayak and M/s Satish Kumar were identical in each and every aspect and appeared to be
+> forged by these entities to obtain technical eligibility"*
+
+A different fraud class. No single document was implausible — the tell was that three supposedly
+competing bidders shared one. Now `set.no_identical_documents_to_different_parties`. The order
+also relied on a common IP address, a shared login and a common auditor: **independence
+violations between parties who should share nothing.**
+
+**Madras HC, S.G. Engineers v. Salcomp (2023)** — and this one matters because the allegation
+**failed**. Seven invoices, an alleged excess payment of ₹5,41,702.69, and an invoice that
+*"does not find a mention in any of the statement issued by the Accused… handed over for the
+first time"* a year later. The High Court **quashed the complaint**, finding no credible
+evidence and directing the parties to civil remedies.
+
+That is the counterexample this project needs on record. **An anomaly is not a fraud.** A
+document appearing late has innocent explanations, courts say so, and it is why every set-level
+finding here is soft and phrased as *"examine that document first"*.
+
+### The jurisdiction bug, caught again
+
+Adding the Rule 46 check reintroduced **F-14** in a new place: it quoted the Indian CGST Rules at
+a Dubai VAT invoice, because the generic loader carries a single foreign tax line in a field
+named after an Indian one. Fixed with an explicit `tax_regime` on the document — the check now
+abstains unless the document actually claims the Indian GST regime.
+
+**The same mistake, twice, in two different checks.** Recorded rather than quietly patched.
+
+## Still not visible
+
+The six cases together describe fraud this project cannot see:
+
+- **Circular trading** between related entities, and **shared IP addresses, logins and auditors**
+  — these need a counterparty graph, not a document
+- **A genuine invoice used twice** — no tampering at all; only a ledger reveals it
+- **Backdating within a valid range**, and a document produced late — the Salcomp signal, which
+  needs a record of what was disclosed when
+- **Signature and letterhead forensics** — Surendra Prasad turned partly on forensic signature
+  comparison, and Dwarkadhish on a letterhead and stamp that did not match the firm's own
+
+**308 tests.**

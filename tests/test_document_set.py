@@ -131,9 +131,17 @@ def test_set_checks_are_soft_except_exact_duplicates():
 
 
 def test_a_single_document_is_not_judged_as_a_set():
+    """One document cannot contradict another. Every set check must abstain.
+
+    The identical-documents check is the exception: with one document there is
+    nothing repeated, so PASS is the truthful answer rather than N/A.
+    """
     ds = DocumentSet(invoices=[Invoice(invoice_number="INV/1", total=D("500"))])
-    assert all(r.outcome is Outcome.NOT_APPLICABLE
-               for r in verify_set(ds) if r.check != "set.claim_matches_documents")
+    for r in verify_set(ds):
+        if r.check in ("set.claim_matches_documents",
+                       "set.no_identical_documents_to_different_parties"):
+            continue
+        assert r.outcome is Outcome.NOT_APPLICABLE, r.check
 
 
 def test_no_claimed_total_means_no_claim_check():
@@ -161,5 +169,44 @@ def test_number_normalisation(a, b, same):
 
 
 def test_verify_set_never_raises():
+    from verifier.document_set import SET_CHECKS
     ds = DocumentSet(invoices=[Invoice(), Invoice()], claimed_total=None)
-    assert len(verify_set(ds)) == 5
+    assert len(verify_set(ds)) == len(SET_CHECKS)
+
+
+# ------------------------------- CCI Suo Motu 01/2020 — identical documents
+
+def test_identical_documents_to_different_parties_is_caught():
+    """CCI Suo Motu Case No. 01 of 2020, bid-rigging in UP soil-testing tenders.
+
+    Three supposedly competing bidders produced supplier invoices "identical in
+    each and every aspect". No single document was implausible; parties who should
+    share nothing shared everything.
+    """
+    ds = DocumentSet(invoices=[
+        Invoice(invoice_number="TTS/119", invoice_date="2017-06-01",
+                total=D("245000"), buyer_gstin=b)
+        for b in ("09AAACY1111A1Z5", "09AAACS2222B1Z6", "09AAACV3333C1Z7")])
+    r = _result(verify_set(ds), "set.no_identical_documents_to_different_parties")
+    assert r.outcome is Outcome.FAIL
+    assert "3 different counterparties" in r.detail
+    assert r.severity == "soft"
+
+
+def test_the_same_invoice_to_the_same_buyer_is_not_a_collusion_signal():
+    """A repeat order, or the same document seen twice, is not three bidders."""
+    ds = DocumentSet(invoices=[
+        Invoice(invoice_number="TTS/119", invoice_date="2017-06-01",
+                total=D("245000"), buyer_gstin="09AAACY1111A1Z5") for _ in range(3)])
+    r = _result(verify_set(ds), "set.no_identical_documents_to_different_parties")
+    assert r.outcome is Outcome.PASS
+
+
+def test_different_documents_to_different_parties_pass():
+    ds = DocumentSet(invoices=[
+        Invoice(invoice_number=f"TTS/{n}", invoice_date="2017-06-01",
+                total=D(amt), buyer_gstin=b)
+        for n, amt, b in [("119", "245000", "09AAACY1111A1Z5"),
+                          ("120", "310000", "09AAACS2222B1Z6")]])
+    assert _result(verify_set(ds),
+                   "set.no_identical_documents_to_different_parties").outcome is Outcome.PASS

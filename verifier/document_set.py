@@ -19,9 +19,20 @@ admit the petition at all.** The Tribunal dismissed it.
 has unique number, which cannot be repeated in any other Bill given to any other
 Party"* — and the same number appeared on a bill issued to a different company.
 
-Both cases turn on **invoice-number reuse**, and one adds **set arithmetic** and
-**threshold gaming**. None of those is visible from a single document, however
-carefully it is checked.
+**Jharkhand High Court, Surendra Prasad v. CBI** (2024). Forged Indian Oil invoices for
+bitumen. Multiple invoices carried the identical assignment number
+`20052345B001717`; the judgment records that *"every invoice challan bears separate
+serial number and in any circumstance, it cannot be the same."* A third independent
+judgment on the same tell.
+
+**CCI Suo Motu Case No. 01 of 2020** (bid-rigging, UP soil-testing e-tenders). Three
+supposedly competing bidders produced supplier invoices *"identical in each and every
+aspect"*. No single document was implausible; parties who should share nothing shared
+everything.
+
+These turn on **invoice-number reuse**, **set arithmetic**, **threshold gaming**, and
+**documents repeated across counterparties**. None is visible from a single document,
+however carefully it is checked.
 
 WHAT THIS DOES NOT DO
 ---------------------
@@ -197,6 +208,47 @@ def check_not_threshold_dependent(ds: DocumentSet) -> CheckResult:
     return CheckResult(name, Outcome.PASS, f"total {total} does not hinge on one document", ENC, SOFT)
 
 
+def check_no_identical_documents_to_different_parties(ds: DocumentSet) -> CheckResult:
+    """Distinct buyers cannot receive the same invoice.
+
+    From CCI Suo Motu Case No. 01 of 2020 (bid-rigging in Uttar Pradesh soil-testing
+    e-tenders), on documents submitted to prove technical eligibility:
+
+        "the tax invoices issued by Today Tech Solutions for lab consumables to
+         Yash Solutions, M/s Siddhi Vinayak and M/s Satish Kumar were identical
+         in each and every aspect and appeared to be forged by these entities"
+
+    Three supposedly independent bidders produced the same supplier invoice. The
+    tell was not any single document — each was individually plausible — but that
+    parties who should share nothing shared everything.
+
+    SOFT: a supplier legitimately issues near-identical invoices for a repeat order,
+    and a template produces documents that differ only in the buyer.
+    """
+    name = "set.no_identical_documents_to_different_parties"
+    fingerprints: dict[tuple, set[str]] = {}
+    for inv in ds.invoices:
+        if inv.total is None:
+            continue
+        key = (str(inv.total), inv.invoice_date, normalise_number(inv.invoice_number))
+        fingerprints.setdefault(key, set()).add(inv.buyer_gstin or "<no buyer>")
+
+    shared = {k: v for k, v in fingerprints.items() if len(v) > 1}
+    if not fingerprints:
+        return CheckResult(name, Outcome.NOT_APPLICABLE, "no valued documents", ENC, SOFT)
+    if not shared:
+        return CheckResult(name, Outcome.PASS,
+                           "no document is repeated across counterparties", ENC, SOFT)
+
+    key, buyers = next(iter(shared.items()))
+    return CheckResult(
+        name, Outcome.FAIL,
+        f"an identical document (amount {key[0]}, date {key[1]}, number {key[2]}) "
+        f"appears against {len(buyers)} different counterparties — parties that "
+        f"should share nothing are sharing a document", ENC, SOFT,
+    )
+
+
 def check_dates_within_claimed_period(ds: DocumentSet) -> CheckResult:
     """Documents dated outside the period the claim describes."""
     name = "set.dates_consistent"
@@ -212,6 +264,7 @@ SET_CHECKS = (
     check_no_near_duplicate_numbers,
     check_claim_matches_documents,
     check_not_threshold_dependent,
+    check_no_identical_documents_to_different_parties,
     check_dates_within_claimed_period,
 )
 

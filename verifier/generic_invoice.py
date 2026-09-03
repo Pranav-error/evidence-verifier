@@ -73,8 +73,10 @@ def from_payload(payload: dict) -> Invoice:
         invoice_date=payload.get("invoiceDate") or None,
         line_items=lines,
         subtotal=_dec(payload.get("subtotal")),
-        # A single VAT/tax line: carried as igst so tax_total sees it. This schema
-        # has no CGST/SGST split, so the even-split check stays NOT_APPLICABLE.
+        # A single VAT/tax line carried as igst so tax_total sees it. `tax_regime`
+        # is deliberately left None: this schema covers UAE, Saudi and Kuwait
+        # invoices, and a check that cites Indian law must not fire on them just
+        # because the amount landed in a field named after an Indian tax.
         igst=tax if tax else None,
         other_charges=charges if charges else None,
         discount=invoice_discount if invoice_discount else None,

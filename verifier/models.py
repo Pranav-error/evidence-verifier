@@ -126,6 +126,10 @@ class Invoice:
     # legitimate invoice look 747.50 short.
     cess: Decimal | None = None
     state_cess: Decimal | None = None
+    # Which tax regime the document claims. "IN-GST" for an Indian GST invoice;
+    # None when unknown or foreign. Loaders set it; checks that cite Indian law
+    # must require it, or they end up quoting the CGST Rules at a Dubai invoice.
+    tax_regime: str | None = None
     discount: Decimal | None = None
     other_charges: Decimal | None = None   # invoice-level freight/insurance/packing
     rounding: Decimal | None = None
