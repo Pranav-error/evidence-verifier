@@ -2,7 +2,7 @@
 
 Every defect found in this project, what it cost, what exposed it, and the test that now pins it.
 
-**19 defects.** **Thirteen were invisible to the corpus this project generated** — they required
+**20 defects.** **Fourteen were invisible to the corpus this project generated** — they required
 real documents, an independently-authored corpus, or a randomised search.
 
 | | |
@@ -10,9 +10,9 @@ real documents, an independently-authored corpus, or a randomised search.
 | False-positive defects | 15 |
 | Correctness / crash defects | 2 |
 | Performance defects | 1 |
-| Design flaws | 1 |
+| Design flaws | 2 |
 | Found by this project's own corpus | 6 |
-| **Found only by outside data or search** | **13** |
+| **Found only by outside data or search** | **14** |
 
 ---
 
@@ -243,6 +243,30 @@ order.
 **Fix** Raise if term names do not match the columns. Corrected result: **top-3 identical, AUCs
 within 0.004.**
 
+## F-20 · The threat model was single-document
+**Type** design gap · **Found by** two real Indian court judgments
+
+Every check examined one document. Two adjudicated fraud cases say that is the wrong
+unit.
+
+**NCLT CP (IB)-443/ND/2023** — a claim of ₹1,88,66,181 rested on nine invoices
+totalling ₹1,17,26,178, an unexplained gap of ₹71,40,003. The disputed invoice
+`AV/2022-23/028` for ₹50,93,032 existed to carry the claim over the ₹1 crore
+statutory floor; without it the remainder came to ₹66,33,146 and the petition was
+dismissed. The tell was a second invoice `AV/2022-23/-28`, same date, same amount.
+
+**Delhi HC CRL.A. 1142/2015** — the supplier's own witness deposed that *"the Invoice
+has unique number, which cannot be repeated in any other Bill given to any other
+Party"*, and the same number appeared on a bill to a different company.
+
+**Both turn on invoice-number reuse. Neither is visible from a single document.**
+
+**Fix** `verifier/document_set.py` — five cross-document checks: repeated numbers
+(hard), near-duplicate numbers, claim vs sum of documents, threshold dependence, date
+span. Scored against the NCLT figures, the threshold check names the exact invoice the
+Tribunal found fabricated, for the same reason.
+**Test** `test_document_set.py::test_threshold_dependence_points_at_the_disputed_invoice`
+
 ---
 
 ## Two bad ideas stopped by measuring first
@@ -277,5 +301,6 @@ it looks like coverage.
 | A real e-invoice render | F-17 |
 | Randomised adversarial search | F-16 |
 | An implausible result, chased | F-19 |
+| **Two real Indian court judgments** | **F-20** |
 
-**6 of 19 came from this project's own corpus. 13 did not.**
+**6 of 20 came from this project's own corpus. 14 did not.**

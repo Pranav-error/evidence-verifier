@@ -23,7 +23,7 @@ from mcp_server.server import server  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "eval" / "fixtures"
 EXPECTED_TOOLS = {"verify_document", "verify_invoice_payload", "check_gstin",
-                  "verify_signed_qr", "inspect_pdf_structure"}
+                  "verify_signed_qr", "inspect_pdf_structure", "verify_document_set"}
 
 
 def call(name: str, **kwargs):
@@ -204,3 +204,38 @@ def test_inspect_pdf_structure_rejects_non_pdf():
     r = call("inspect_pdf_structure",
              content_base64=base64.b64encode(b"not a pdf").decode())
     assert "error" in r
+
+
+# ------------------------------------------------------- verify_document_set
+
+def test_document_set_catches_the_real_nclt_pattern():
+    """NCLT CP (IB)-443/ND/2023, through the MCP surface."""
+    docs = json.dumps(
+        [{"invoice_number": f"AV/2022-23/{i:03d}", "total": "829143.25"}
+         for i in range(20, 28)]
+        + [{"invoice_number": "AV/2022-23/028", "total": "5093032"}])
+    r = call("verify_document_set", documents_json=docs, claimed_total="18866181")
+    checks = {s["check"] for s in r["signals"]}
+    assert "set.claim_matches_documents" in checks
+    assert "set.not_threshold_dependent" in checks
+    assert any("5093032" in s["detail"] for s in r["signals"])
+
+
+def test_repeated_invoice_number_is_a_contradiction_not_a_signal():
+    docs = json.dumps([{"invoice_number": "BW/307/2007-2008", "total": "100140"},
+                       {"invoice_number": "BW/307/2007-2008", "total": "100140"}])
+    r = call("verify_document_set", documents_json=docs)
+    assert any(c["check"] == "set.no_duplicate_invoice_numbers" for c in r["contradictions"])
+
+
+def test_a_consistent_set_reports_nothing():
+    docs = json.dumps([{"invoice_number": f"INV/{i}", "total": "1000"} for i in range(1, 6)])
+    r = call("verify_document_set", documents_json=docs, claimed_total="5000")
+    assert r["contradictions"] == [] and r["signals"] == []
+
+
+def test_document_set_input_errors_are_returned():
+    assert "error" in call("verify_document_set", documents_json="{oops")
+    assert "error" in call("verify_document_set", documents_json="[]")
+    assert "error" in call("verify_document_set",
+                           documents_json=json.dumps([{"total": "abc"}]))

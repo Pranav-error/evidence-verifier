@@ -39,6 +39,7 @@ from verifier.checks.gstin import (
 )
 from verifier.checks.qr import IRN_RE, parse_signed_qr
 from verifier.gstn_schema import from_payload as gstn_from_payload
+from verifier.document_set import DocumentSet, verify_set
 from verifier.models import Invoice, Outcome
 from verifier.pdfstruct import analyze, summarize
 
@@ -289,6 +290,77 @@ def inspect_pdf_structure(
         "changed_across_revisions": s.changed_info_keys(),
         "size_bytes": s.size_bytes,
         "caveat": "Soft signals only — 12.5% of legitimate real PDFs trip these.",
+    }
+
+
+@server.tool()
+def verify_document_set(
+    documents_json: str,
+    claimed_total: str | None = None,
+) -> dict[str, Any]:
+    """Cross-check a GROUP of invoices advanced together in support of one claim.
+
+    Single-document checks cannot see the pattern that real Indian invoice-fraud
+    judgments actually turn on. Pass every document backing a claim and this
+    reports:
+
+      * an invoice number used twice — unique by construction, so a HARD failure
+      * numbers differing only by punctuation or leading zeros
+      * a claimed total that does not equal what the documents add up to
+      * a claim that clears a round legal threshold only because of ONE document,
+        naming that document as the one to examine first
+
+    `documents_json` is a JSON array of objects with `invoice_number`,
+    `invoice_date` and `total`.
+
+    Grounded in NCLT CP (IB)-443/ND/2023, where a claim of ₹1,88,66,181 rested on
+    invoices totalling ₹1,17,26,178, and removing one disputed ₹50,93,032 invoice
+    dropped the set below the ₹1 crore statutory floor.
+    """
+    try:
+        raw = json.loads(documents_json)
+    except json.JSONDecodeError as exc:
+        return {"error": f"documents_json is not valid JSON: {exc}"}
+    if not isinstance(raw, list) or not raw:
+        return {"error": "documents_json must be a non-empty JSON array"}
+
+    invoices = []
+    for i, d in enumerate(raw):
+        if not isinstance(d, dict):
+            return {"error": f"document {i} is not an object"}
+        total = d.get("total")
+        try:
+            parsed = Decimal(str(total)) if total is not None else None
+        except Exception:  # noqa: BLE001
+            return {"error": f"document {i} has a non-numeric total {total!r}"}
+        invoices.append(Invoice(
+            invoice_number=d.get("invoice_number"),
+            invoice_date=d.get("invoice_date"),
+            total=parsed,
+        ))
+
+    claim = None
+    if claimed_total:
+        try:
+            claim = Decimal(claimed_total)
+        except Exception:  # noqa: BLE001
+            return {"error": f"claimed_total {claimed_total!r} is not a number"}
+
+    results = verify_set(DocumentSet(invoices=invoices, claimed_total=claim))
+    hard = [r for r in results if r.outcome is Outcome.FAIL and r.severity == "hard"]
+    soft = [r for r in results if r.outcome is Outcome.FAIL and r.severity == "soft"]
+
+    return {
+        "documents": len(invoices),
+        "documents_total": str(sum((i.total for i in invoices if i.total), Decimal("0"))),
+        "claimed_total": str(claim) if claim is not None else None,
+        "contradictions": [{"check": r.check, "detail": r.detail} for r in hard],
+        "signals": [{"check": r.check, "detail": r.detail} for r in soft],
+        "passed": [r.check for r in results if r.outcome is Outcome.PASS],
+        "could_not_check": [{"check": r.check, "why": r.detail}
+                            for r in results if r.outcome is Outcome.NOT_APPLICABLE],
+        "note": ("Set-level findings are SOFT except a repeated invoice number, "
+                 "because a document set can be incomplete for innocent reasons."),
     }
 
 

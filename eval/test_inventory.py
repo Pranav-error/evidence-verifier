@@ -33,6 +33,7 @@ PURPOSE = {
     "test_adversarial.py": ("randomised attack search · per-fact anchoring", "generated attacks"),
     "test_demo.py": ("the recorded demo cannot silently break", "government-signed QR"),
     "test_mcp_server.py": ("MCP tools through the protocol", "mixed"),
+    "test_document_set.py": ("cross-document checks", "2 real court judgments"),
 }
 
 REGRESSION = re.compile(r"REGRESSION", re.IGNORECASE)
