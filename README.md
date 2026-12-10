@@ -502,3 +502,8 @@ held by the Invoice Registration Portal, which is the entire reason the layer wo
 | [`docs/09`](docs/09-phase1-results.md)–[`12`](docs/12-phase4-results.md) | Measured results, phase by phase, including every bug found |
 | [`docs/13-real-data-validation.md`](docs/13-real-data-validation.md) | **107 real PDFs** — four defects found, one design decision invalidated |
 | [`research/sources.md`](research/sources.md) | Full bibliography with what each source established |
+
+## Contributors
+
+- [@Pranav-error](https://github.com/Pranav-error) — author & maintainer
+- [@Pavanireddy73](https://github.com/Pavanireddy73) — architecture & design
